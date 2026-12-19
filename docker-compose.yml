@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    restart: always
+    environment:
+      BASE_URL: https://${DOMAIN}
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    volumes: ["hayat-data:/data"]
+  caddy:            # automatic free HTTPS certificates
+    image: caddy:2
+    restart: always
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMAIN} --to app:3000
+    volumes: ["caddy-data:/data"]
+volumes: { hayat-data: {}, caddy-data: {} }

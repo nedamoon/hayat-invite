@@ -1,0 +1,47 @@
+// Integration test: node test.js  (starts its own server on a temp database)
+const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+const D = require('./defaults'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hayat-')), P = 3917, B = `http://localhost:${P}`;
+const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: P, DATA_DIR: dir, ADMIN_USER: 'boss', ADMIN_PASSWORD: 'test-password-123', NODE_ENV: 'test', TOKEN_SECRET: 'test-secret-value' }, stdio: 'ignore' });
+let ck = ''; const J = { 'Content-Type': 'application/json' };
+const f = (u, o = {}) => fetch(B + u, { ...o, headers: { ...(o.headers || {}), cookie: ck } });
+const ok = (n) => console.log('  ✓', n);
+(async () => {
+  for (let i = 0; i < 50; i++) { try { await fetch(B + '/health'); break; } catch { await new Promise(r => setTimeout(r, 200)); } }
+  assert.equal((await f('/api/events')).status, 401); ok('admin API rejects anonymous');
+  assert.equal((await f('/api/login', { method: 'POST', headers: J, body: JSON.stringify({ username: 'boss', password: 'bad' }) })).status, 401); ok('wrong password rejected');
+  const l = await f('/api/login', { method: 'POST', headers: J, body: JSON.stringify({ username: 'boss', password: 'test-password-123' }) });
+  ck = l.headers.get('set-cookie').split(';')[0]; assert(/HttpOnly/.test(l.headers.get('set-cookie'))); ok('login + HttpOnly cookie');
+  const e = await (await f('/api/events', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Opening', date_text: '۱۴ دی ۱۴۰۵', time_text: '۱۹:۰۰', location: 'تهران، <script>alert(1)</script>', content: {} }) })).json();
+  ok('event created #' + e.id);
+  const e2 = await (await f('/api/events', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Second', content: { heading: 'متن دوم' } }) })).json();
+  const mk = (n) => Array.from({ length: n }, (_, i) => ({ name: i === 0 && 0 === 0 ? 'علی <b>رضایی</b>' : `Guest ${i}`, phone: i === 0 ? '0912 123 4567' : '' }));
+  let t0 = Date.now();
+  for (let i = 0; i < 10000; i += 2000) await f(`/api/events/${e.id}/guests`, { method: 'POST', headers: J, body: JSON.stringify({ guests: mk(2000).map((g, k) => i + k === 0 ? g : { ...g, name: (k === 0 ? 'First' : g.name) + '-' + i }) }) });
+  const st = await (await f(`/api/events/${e.id}/stats`)).json(); assert.equal(st.total, 10000); ok(`10,000 guests imported in ${Date.now() - t0} ms`);
+  await f(`/api/events/${e2.id}/guests`, { method: 'POST', headers: J, body: JSON.stringify({ name: 'Other Event Guest' }) });
+  assert.equal((await (await f(`/api/events/${e2.id}/stats`)).json()).total, 1); ok('guest lists are separate per event');
+  t0 = Date.now(); const s = await (await f(`/api/events/${e.id}/guests?q=${encodeURIComponent('رضایی')}`)).json(); assert.equal(s.total, 1); ok(`search over 10k in ${Date.now() - t0} ms`);
+  const g = s.rows[0]; assert.equal(g.phone, '989121234567'); assert(g.token.length >= 21); ok('phone normalised, 128-bit token');
+  const pg = await (await fetch(`${B}/i/${g.token}`)).text();
+  const norm = x => x.replace(/&#39;/g, "'");
+  for (const p of D.body.split(/\n\s*\n/)) assert(pg.includes(p.trim()), 'missing paragraph');
+  for (const k of ['brand', 'kicker', 'tagline', 'heading', 'salutation', 'date_label', 'time_label', 'loc_label', 'closing', 'stage_title', 'stage_hint']) assert(pg.includes(D[k]), k);
+  assert(pg.includes('۱۴ دی ۱۴۰۵') && pg.includes('&lt;b&gt;رضایی') && !pg.includes('<script>alert(1)') && !pg.includes('Guest 1-'), 'dynamic/escaped/private'); ok('exact Persian text present, guest name only, HTML escaped');
+  assert(pg.includes('og:image') && pg.includes('/og/' + e.id + '.jpg') && pg.includes('og:image:width" content="1200"')); ok('server-side Open Graph tags');
+  const im = await fetch(`${B}/og/${e.id}.jpg`), buf = Buffer.from(await im.arrayBuffer()), m = await require('sharp')(buf).metadata();
+  assert(m.width === 1200 && m.height === 630); fs.writeFileSync('/tmp/og.jpg', buf); ok(`preview image 1200x630, ${(buf.length / 1024) | 0} KB`);
+  assert.equal((await fetch(`${B}/i/nonexistent`)).status, 404); ok('unknown token → 404');
+  assert.equal((await fetch(`${B}/api/rsvp/${g.token}`, { method: 'POST', headers: J, body: JSON.stringify({ status: 'confirmed' }) })).status, 200);
+  assert.equal((await fetch(`${B}/api/rsvp/${g.token}`, { method: 'POST', headers: J, body: JSON.stringify({ status: 'hack' }) })).status, 400);
+  const s2 = await (await f(`/api/events/${e.id}/stats`)).json(); assert.equal(s2.confirmed, 1); assert.equal(s2.pending, 9999); assert.equal(s2.opened, 1); ok('RSVP + stats + opened tracking');
+  const csv = await (await f(`/api/events/${e.id}/export.csv`)).text(); assert(csv.split('\r\n').length > 10000 && csv.includes('/i/' + g.token)); ok('CSV export with links');
+  const bk = await (await f('/api/backup', { method: 'POST' })).json(); assert(fs.existsSync(path.join(dir, 'backups', bk.file))); ok('database backup ' + bk.file);
+  assert.equal((await f('/admin/preview/' + e.id)).status, 200); ok('admin preview');
+  const e3 = await (await f('/api/events', { method: 'POST', headers: J, body: JSON.stringify({ name: 'Persist', code: 'persist-1' }) })).json();
+  const imp = () => f(`/api/events/${e3.id}/guests`, { method: 'POST', headers: J, body: JSON.stringify({ guests: [{ name: 'سارا احمدی', phone: '09120000001' }, { name: 'Bob', phone: '' }] }) });
+  const lst = async () => (await (await f(`/api/events/${e3.id}/guests?limit=200`)).json()).rows.map(r => r.name + ':' + r.token).sort().join();
+  await imp(); const before = await lst();
+  await f(`/api/events/${e3.id}/guests/delete`, { method: 'POST', headers: J, body: '{}' }); await imp();
+  assert.equal(await lst(), before); ok('links identical after wipe + re-import (persistent links)');
+  console.log('ALL TESTS PASSED'); srv.kill(); process.exit(0);
+})().catch(e => { console.error('FAIL', e); srv.kill(); process.exit(1); });
