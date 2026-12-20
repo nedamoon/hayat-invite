@@ -3,7 +3,7 @@
 Node.js 22 + Express + SQLite (built-in `node:sqlite`) + sharp. One process, one database file.
 
 - Dashboard: `/admin`  (separate from public invitations at `/i/<token>`)
-- Invitation: cinematic intro → tap → music + reveal, exact Persian text, RSVP
+- Invitation: cinematic intro → tap → music + reveal, exact Persian text (no RSVP)
 - Preview card: server-rendered Open Graph tags and a 1200×630 JPEG at `/og/<eventId>.jpg`
 
 ## Quick start (local)
@@ -24,7 +24,7 @@ Without Docker: run `node server.js` behind nginx/Caddy with TLS, set `BASE_URL=
 1. New event → open **Event settings**: date, time, location, cover image, music, texts, colours. Save.
 2. **Guests**: add one by one, or import Excel/CSV (columns: name, title, phone; a single column is treated as names). 10,000 rows import in seconds.
 3. Per guest: Copy link, WhatsApp (opens chat with a prepared message), Telegram share, Edit, Delete.
-4. Report: totals, confirmed, declined, pending, opened; export everything to CSV with links.
+4. Report: total invitations and how many opened their link; export everything to CSV with links.
 5. Duplicate an event to reuse its texts and design for the next one. No source editing is needed.
 
 ## Music

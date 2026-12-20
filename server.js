@@ -138,7 +138,7 @@ app.get('/api/events/:id/guests', auth, (req, res) => {
   const id = +req.params.id, { q = '', status = '' } = req.query, page = Math.max(1, +req.query.page || 1), lim = Math.min(200, +req.query.limit || 50);
   let w = 'event_id=?'; const p = [id];
   if (q) { w += ' AND (name LIKE ? OR phone LIKE ?)'; p.push(`%${q}%`, `%${fa(q)}%`); }
-  if (['pending', 'confirmed', 'declined'].includes(status)) { w += ' AND rsvp=?'; p.push(status); }
+  if (status === 'opened') w += ' AND opened_at IS NOT NULL'; if (status === 'unopened') w += ' AND opened_at IS NULL';
   const total = db.prepare(`SELECT COUNT(*) c FROM guests WHERE ${w}`).get(...p).c;
   const rows = db.prepare(`SELECT ${G} FROM guests WHERE ${w} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...p, lim, (page - 1) * lim);
   res.json({ total, page, rows });
@@ -169,9 +169,9 @@ app.post('/api/events/:id/guests/delete', auth, (req, res) => { // delete all (o
 app.get('/api/events/:id/export.csv', auth, (req, res) => {
   const base = baseUrl(req), q = c => '"' + String(c ?? '').replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="event-${+req.params.id}-guests.csv"` });
-  res.write('\ufeffname,title,phone,status,responded_at,link\r\n');
+  res.write('\ufeffname,title,phone,opened,link\r\n');
   for (const g of db.prepare(`SELECT ${G} FROM guests WHERE event_id=? ORDER BY id`).iterate(+req.params.id))
-    res.write([g.name, g.title, g.phone, g.rsvp, g.rsvp_at ? new Date(g.rsvp_at).toISOString() : '', `${base}/i/${g.token}`].map(q).join(',') + '\r\n');
+    res.write([g.name, g.title, g.phone, g.opened_at ? 'yes' : 'no', `${base}/i/${g.token}`].map(q).join(',') + '\r\n');
   res.end();
 });
 
@@ -194,13 +194,7 @@ app.get('/i/:token', (req, res) => {
 });
 app.get('/admin/preview/:id', auth, (req, res) => {
   const e = ev(db.prepare('SELECT * FROM events WHERE id=?').get(+req.params.id)); if (!e) return res.sendStatus(404); pageHeaders(res);
-  res.type('html').send(render({ guest: { name: 'نام و نام خانوادگی مهمان', title: '', token: 'preview', rsvp: 'pending' }, event: e, base: baseUrl(req), preview: true }));
-});
-const rs = new Map();
-app.post('/api/rsvp/:token', (req, res) => {
-  if (!limit(rs, req.ip, 60, 600000)) return res.sendStatus(429);
-  const s = req.body.status; if (!['confirmed', 'declined'].includes(s)) return res.sendStatus(400);
-  const x = db.prepare('UPDATE guests SET rsvp=?,rsvp_at=? WHERE token=?').run(s, now(), String(req.params.token).slice(0, 40)); res.sendStatus(x.changes ? 200 : 404);
+  res.type('html').send(render({ guest: { name: 'نام و نام خانوادگی مهمان', title: '', token: 'preview' }, event: e, base: baseUrl(req), preview: true }));
 });
 const ogCache = new Map();
 app.get('/og/:id.jpg', async (req, res) => {

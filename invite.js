@@ -12,7 +12,7 @@ function render({ guest, event, base, preview }) {
   const paras = String(c.body).split(/\n\s*\n/).map(p => `<p class="rv">${nl(p.trim())}</p>`).join('');
   const url = `${base}/i/${guest.token}`;
   const img = `${base}/og/${event.id}.jpg?v=${event.updated_at}`;
-  const cfg = JSON.stringify({ token: guest.token, rsvp: guest.rsvp, yes: c.rsvp_thanks_yes, no: c.rsvp_thanks_no, preview: !!preview }).replace(/</g, '\\u003c');
+  const cfg = JSON.stringify({ token: guest.token, preview: !!preview }).replace(/</g, '\\u003c');
   return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(c.brand)} | ${esc(c.kicker)}</title>
@@ -91,7 +91,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-of
   <div class="rv"><small>${esc(c.loc_label)}</small><b>${esc(event.location)}</b></div>
  </div>
  <div class="close rv">${esc(c.closing)}</div><div class="sign lat rv">${esc(c.signoff)}</div>
- <div class="rs rv"><button class="y" data-s="confirmed">${esc(c.rsvp_yes)}</button><button data-s="declined">${esc(c.rsvp_no)}</button><div class="ok" id="ok" aria-live="polite"></div></div>
 </div></div></main>
 <div id="ctl"><button id="pp" aria-label="Music">❚❚</button><input id="vol" type="range" min="0" max="1" step=".05" value=".6" aria-label="Volume"></div>
 <script>
@@ -112,11 +111,6 @@ function open(){if(document.body.classList.contains('open'))return;document.body
  setTimeout(function(){document.getElementById('stage').style.display='none';document.querySelectorAll('.cur').forEach(function(x){x.style.display='none'})},2200);
  var d=0;document.querySelectorAll('.rv').forEach(function(el){el.style.transitionDelay=(d<8?1.2+d*.55:0)+'s';d++;io.observe(el)})}
 var st=document.getElementById('stage');st.onclick=open;st.onkeydown=function(e){if(e.key==='Enter'||e.key===' ')open()};
-var ok=document.getElementById('ok');
-function mark(s){document.querySelectorAll('.rs button').forEach(function(b){b.classList.toggle('sel',b.dataset.s===s)});ok.textContent=s==='confirmed'?CFG.yes:s==='declined'?CFG.no:''}
-mark(CFG.rsvp==='pending'?'':CFG.rsvp);
-document.querySelectorAll('.rs button').forEach(function(b){b.onclick=function(){if(CFG.preview){mark(b.dataset.s);return}
- fetch('/api/rsvp/'+CFG.token,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:b.dataset.s})}).then(function(r){if(r.ok)mark(b.dataset.s);else ok.textContent='!'}).catch(function(){ok.textContent='!'})}});
 </script></body></html>`;
 }
 module.exports = { render, esc };
