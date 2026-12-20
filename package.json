@@ -1,1 +1,1 @@
-{"name":"hayat-invitations","version":"1.0.0","private":true,"main":"server.js","engines":{"node":">=22.5"},"scripts":{"start":"node server.js","test":"node test.js"},"dependencies":{"express":"^4.21.2","sharp":"^0.33.5","vazirmatn":"^33.0.3","xlsx":"^0.18.5"}}
+{"name":"hayat-invitations","version":"1.0.0","private":true,"main":"server.js","engines":{"node":">=22.5"},"scripts":{"start":"node server.js","test":"node test.js"},"dependencies":{"express":"^4.21.2","sharp":"^0.33.5"}}

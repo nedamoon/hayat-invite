@@ -2,6 +2,7 @@ const express = require('express'), crypto = require('crypto'), fs = require('fs
 const { DatabaseSync } = require('node:sqlite');
 const { render, esc } = require('./invite');
 const DEFAULTS = require('./defaults');
+const A = require('./assets');
 
 const PORT = +process.env.PORT || 3000;
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -86,9 +87,9 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '6mb' }));
 app.get('/health', (q, r) => r.json({ ok: true }));
-app.use('/assets', express.static(path.join(__dirname, 'public/assets'), { maxAge: '7d' }));
+app.get('/assets/:name', (q, r) => { const a = A[q.params.name]; if (!a || q.params.name === 'admin.html') return r.sendStatus(404); r.set('Cache-Control', 'public, max-age=604800').type(a.type).send(a.data); });
 app.use('/uploads', express.static(path.join(DATA, 'uploads'), { maxAge: '7d', index: false }));
-app.get('/admin', (q, r) => r.sendFile(path.join(__dirname, 'public/admin.html')));
+app.get('/admin', (q, r) => r.set('Cache-Control', 'no-store').type(A['admin.html'].type).send(A['admin.html'].data));
 app.get('/', (q, r) => r.redirect('/admin'));
 
 app.post('/api/login', (req, res) => {
@@ -201,9 +202,9 @@ app.get('/og/:id.jpg', async (req, res) => {
   const e = ev(db.prepare('SELECT * FROM events WHERE id=?').get(+req.params.id)); if (!e) return res.sendStatus(404);
   const key = e.id + ':' + e.updated_at; let buf = ogCache.get(key);
   if (!buf) {
-    const loc = u => u.startsWith('/uploads/') ? path.join(DATA, u) : path.join(__dirname, 'public', u);
-    const bg = [e.cover_url, '/assets/cafe3.jpg'].filter(Boolean).map(loc).find(fs.existsSync);
-    const logo = await sharp(loc(e.logo_url || '/assets/logo.png')).resize({ width: 560 }).toBuffer(), lm = await sharp(logo).metadata();
+    const load = u => u.startsWith('/uploads/') ? (fs.existsSync(path.join(DATA, u)) ? fs.readFileSync(path.join(DATA, u)) : null) : (A[u.replace('/assets/', '')] || {}).data || null;
+    const bg = [e.cover_url, '/assets/cafe3.jpg'].filter(Boolean).map(load).find(Boolean);
+    const logo = await sharp(load(e.logo_url || '/assets/logo.png') || A['logo.png'].data).resize({ width: 560 }).toBuffer(), lm = await sharp(logo).metadata();
     const c = e.content, ac = e.theme.accent || '#e6b873';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="#06162b" opacity=".74"/>
 <rect x="28" y="28" width="1144" height="574" fill="none" stroke="${esc(ac)}" stroke-opacity=".55"/><rect x="38" y="38" width="1124" height="554" fill="none" stroke="${esc(ac)}" stroke-opacity=".25"/>

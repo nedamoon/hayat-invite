@@ -2,6 +2,7 @@
 
 Node.js 22 + Express + SQLite (built-in `node:sqlite`) + sharp. One process, one database file.
 
+- All files are flat (no sub-folders): upload them straight to GitHub. Logo, photos, font and the dashboard page are embedded in `assets.js`.
 - Dashboard: `/admin`  (separate from public invitations at `/i/<token>`)
 - Invitation: cinematic intro → tap → music + reveal, exact Persian text (no RSVP)
 - Preview card: server-rendered Open Graph tags and a 1200×630 JPEG at `/og/<eventId>.jpg`
