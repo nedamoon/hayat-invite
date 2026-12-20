@@ -37,7 +37,7 @@ function render({ guest, event, base, preview }) {
 .bg:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#06162b66,#06162bf2 78%)}
 #stage{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cur{position:fixed;top:0;bottom:0;width:50.5%;z-index:19;background:linear-gradient(180deg,#071b34,#040e1d);transition:transform 1.9s cubic-bezier(.77,0,.18,1)}
-.cur.l{left:0;border-right:1px solid var(--gold)}.cur.r{right:0;border-left:1px solid var(--gold)}
+.cur.l{left:0}.cur.r{right:0}body.open .cur.l{box-shadow:1px 0 0 var(--gold)}body.open .cur.r{box-shadow:-1px 0 0 var(--gold)}
 body.open .cur.l{transform:translateX(-101%)}body.open .cur.r{transform:translateX(101%)}
 #stage .in{transition:opacity .9s,transform 1.6s}body.open #stage .in{opacity:0;transform:scale(1.06)}
 #stage .logo{width:min(78vw,430px);opacity:0;filter:blur(14px);transform:scale(.92);animation:lg 3.2s .4s cubic-bezier(.2,.7,.2,1) forwards}
