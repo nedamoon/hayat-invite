@@ -93,10 +93,10 @@ app.get('/admin', (q, r) => r.set('Cache-Control', 'no-store').type(A['admin.htm
 app.get('/', (q, r) => r.redirect('/admin'));
 
 app.post('/api/login', (req, res) => {
-  if (!limit(tries, req.ip, 10, 900000)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
-  const a = db.prepare('SELECT * FROM admins WHERE username=?').get(clean(req.body.username, 80));
+  if (!limit(tries, req.ip, 10, 900000)) return res.status(429).json({ error: 'تعداد تلاش‌ها زیاد بود. ۱۵ دقیقه بعد دوباره امتحان کنید.' });
+  const a = db.prepare('SELECT * FROM admins ORDER BY id LIMIT 1').get(); // single admin, password only
   const ok = a && crypto.timingSafeEqual(Buffer.from(hashPw(String(req.body.password || ''), a.salt)), Buffer.from(a.hash));
-  if (!ok) return res.status(401).json({ error: 'Wrong username or password.' });
+  if (!ok) return res.status(401).json({ error: 'رمز اشتباه است.' });
   const sid = crypto.randomBytes(32).toString('base64url');
   db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(sha(sid), a.id, now() + 7 * 864e5);
   res.set('Set-Cookie', `hsid=${sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800${req.secure || PROD ? '; Secure' : ''}`);
