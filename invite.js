@@ -1,5 +1,6 @@
 const D = require('./defaults');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fa = s => String(s ?? '').replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const nl = s => esc(s).replace(/\n/g, '<br>');
 
 function render({ guest, event, base, preview }) {
@@ -86,9 +87,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ice);outline-of
  <div class="sal rv">${esc(title)}</div><div class="name rv">${esc(guest.name)}</div>
  ${paras}
  <div class="det">
-  <div class="rv"><small>${esc(c.date_label)}</small><b>${esc(event.date_text)}</b></div>
-  <div class="rv"><small>${esc(c.time_label)}</small><b>${esc(event.time_text)}</b></div>
-  <div class="rv"><small>${esc(c.loc_label)}</small><b>${esc(event.location)}</b></div>
+  <div class="rv"><small>${esc(c.date_label)}</small><b>${esc(fa(event.date_text))}</b></div>
+  <div class="rv"><small>${esc(c.time_label)}</small><b>${esc(fa(event.time_text))}</b></div>
+  <div class="rv"><small>${esc(c.loc_label)}</small><b>${esc(fa(event.location))}</b></div>
  </div>
  <div class="close rv">${esc(c.closing)}</div><div class="sign lat rv">${esc(c.signoff)}</div>
 </div></div></main>
